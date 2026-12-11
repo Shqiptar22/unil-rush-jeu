@@ -91,6 +91,32 @@ public class Run {
         score = score + 100;
     }
 
+    // chaque jour : moins de temps, plus d'obstacles et plus vite
+    public int getTimeLimit()
+    {
+        int time = 16 - day;
+        if (time < 13)
+            time = 13;
+        return time;
+    }
+
+    public int getObstacleCount()
+    {
+        int obstacles = 3 + day;
+        if (obstacles > 8)
+            obstacles = 8;
+        return obstacles;
+    }
+
+    // vitesse en px par seconde
+    public int getSpeed()
+    {
+        int speed = 240 + 20 * (day - 1);
+        if (speed > 320)
+            speed = 320;
+        return speed;
+    }
+
     public void start() {
         day = 1;
         warnings = 0;

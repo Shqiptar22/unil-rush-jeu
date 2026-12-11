@@ -18,55 +18,77 @@
         </p:panel>
 
         <p:panel style="width: 600px;">
-            <h:form>
-                <p:commandButton value="Nouvelle partie" action="#{playBean.newRun}" update="@form"/>
+            <h:form id="jeuForm">
+                <p:commandButton value="Nouvelle partie" action="#{playBean.newRun}" onclick="arreterJeu()"
+                                 update="tableau infos message" oncomplete="nouvellePartie()"/>
                 <br/>
-                <p:outputLabel value="#{playBean.message}"/>
+                <p:outputLabel id="message" value="#{playBean.message}"/>
                 <br/>
-                <p:panel rendered="#{playBean.currentRun != null}">
-                    <p:panelGrid columns="3" styleClass="ui-panelgrid-blank" style="width: 100%; margin: 20px 0;">
-                        <p:card title="Jour" style="text-align: center;">
-                            <p:outputLabel value="#{playBean.currentRun.day}"
-                                           style="font-size: 1.8em; font-weight: bold;"/>
-                        </p:card>
+                <p:outputLabel value="Espace pour sauter. Pars du M1 et arrive à Internef avant le cours de 08:15 !"
+                               style="display: block; margin: 8px 0;"/>
 
-                        <p:card title="Score" style="text-align: center;">
-                            <p:outputLabel value="#{playBean.currentRun.score}"
-                                           style="font-size: 1.8em; font-weight: bold;"/>
-                        </p:card>
+                <!-- le jeu (jeu.js) -->
+                <canvas id="jeu" width="560" height="260" style="border: 1px solid #555; border-radius: 4px;"></canvas>
 
-                        <p:card title="Statut" style="text-align: center;">
-                            <p:tag value="En cours" severity="success"
-                                   rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
-                            <p:tag value="Perdue" severity="danger"
-                                   rendered="#{playBean.currentRun.status eq 'LOST'}"/>
-                            <p:tag value="Abandonnée" severity="warning"
-                                   rendered="#{playBean.currentRun.status eq 'ABANDONED'}"/>
-                        </p:card>
-                    </p:panelGrid>
-                    <p:commandButton value="Jour suivant" action="#{playBean.nextDay}" update="@form"/>
-                    <br/>
-                    <p:outputLabel value="Avertissements : #{playBean.currentRun.warnings} / 3"
-                                   style="display: block; font-weight: bold; margin: 16px 0 8px 0;"/>
-                    <p:progressBar value="#{playBean.warningPercent}"
-                                   labelTemplate=""
-                                   displayOnly="true" style="width: 300px; height: 14px;"/>
-                    <br/>
-                    <p:commandButton value="Recevoir un avertissement" action="#{playBean.warning}" update="@form"/>
-                    <br/>
-                    <br/><br/>
-                    <p:outputLabel value="Cause de la défaite :"/>
-                    <p:selectOneRadio value="#{playBean.selectedCause}">
-                        <f:selectItems value="#{playBean.causes}"/>
-                    </p:selectOneRadio>
-                    <p:commandButton value="Perdre" action="#{playBean.lose}" update="@form"/>
-                    <br/><br/>
-                    <p:commandButton value="Abandonner" action="#{playBean.abandon}" update="@form"/>
-                </p:panel>
+                <p:outputPanel id="tableau">
+                    <p:panel rendered="#{playBean.currentRun != null}" style="margin-top: 15px;">
+                        <p:panelGrid columns="3" styleClass="ui-panelgrid-blank" style="width: 100%; margin: 10px 0;">
+                            <p:card title="Jour" style="text-align: center;">
+                                <p:outputLabel value="#{playBean.currentRun.day}"
+                                               style="font-size: 1.8em; font-weight: bold;"/>
+                            </p:card>
+
+                            <p:card title="Score" style="text-align: center;">
+                                <p:outputLabel value="#{playBean.currentRun.score}"
+                                               style="font-size: 1.8em; font-weight: bold;"/>
+                            </p:card>
+
+                            <p:card title="Statut" style="text-align: center;">
+                                <p:tag value="En cours" severity="success"
+                                       rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
+                                <p:tag value="Perdue" severity="danger"
+                                       rendered="#{playBean.currentRun.status eq 'LOST'}"/>
+                                <p:tag value="Abandonnée" severity="warning"
+                                       rendered="#{playBean.currentRun.status eq 'ABANDONED'}"/>
+                            </p:card>
+                        </p:panelGrid>
+                        <p:outputLabel value="Avertissements : #{playBean.currentRun.warnings} / 3"
+                                       style="display: block; font-weight: bold; margin: 16px 0 8px 0;"/>
+                        <p:progressBar value="#{playBean.warningPercent}"
+                                       labelTemplate=""
+                                       displayOnly="true" style="width: 300px; height: 14px;"/>
+                        <br/>
+                        <p:commandButton value="Abandonner" action="#{playBean.abandon}" onclick="arreterJeu()"
+                                         update="tableau infos message" oncomplete="nouvellePartie()"
+                                         rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
+                    </p:panel>
+                </p:outputPanel>
+
+                <!-- infos cachées pour le jeu -->
+                <h:panelGroup id="infos" style="display: none;">
+                    <span id="infoStatut">#{playBean.currentRun.status}</span>
+                    <span id="infoCause">#{playBean.currentRun.defeatCause}</span>
+                    <span id="infoJour">#{playBean.currentRun.day}</span>
+                    <span id="infoTemps">#{playBean.currentRun.timeLimit}</span>
+                    <span id="infoObstacles">#{playBean.currentRun.obstacleCount}</span>
+                    <span id="infoVitesse">#{playBean.currentRun.speed}</span>
+                    <span id="infoMeteo">#{playBean.weather}</span>
+                </h:panelGroup>
+
+                <!-- appelées par le jeu -->
+                <p:remoteCommand name="jourReussi" action="#{playBean.dayWon}"
+                                 update="tableau infos message" oncomplete="apresJourReussi()"/>
+                <p:remoteCommand name="obstacleTouche" action="#{playBean.warning}"
+                                 update="tableau infos message" oncomplete="apresObstacle()"/>
+                <p:remoteCommand name="enRetard" action="#{playBean.late}"
+                                 update="tableau infos message" oncomplete="finDePartie()"/>
+                <p:remoteCommand name="tombe" action="#{playBean.fell}"
+                                 update="tableau infos message" oncomplete="finDePartie()"/>
             </h:form>
             <br/>
             <p:link value="Retour au menu" outcome="Menu"/>
         </p:panel>
     </div>
+    <h:outputScript name="js/jeu.js"/>
 </h:body>
 </html>

@@ -6,6 +6,7 @@ import jakarta.inject.Named;
 import unil.rush.client.UnilRushClient;
 import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Run;
+import unil.rush.domain.Weather;
 
 import java.io.Serializable;
 import java.util.UUID;
@@ -20,11 +21,15 @@ public class PlayBean implements Serializable {
     private LoginBean loginBean;
 
     private Run currentRun;
+    private Weather weather;
     private String message;
-    private DefeatCause selectedCause;
 
     public Run getCurrentRun() {
         return currentRun;
+    }
+
+    public Weather getWeather() {
+        return weather;
     }
 
     public String getMessage() {
@@ -41,6 +46,8 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
+            // météo juste pour le décor
+            weather = client.getWeather();
             message = null;
         }
 
@@ -52,65 +59,86 @@ public class PlayBean implements Serializable {
 
     }
 
-    public void warning()
+    // arrivé à Internef à temps
+    public void dayWon()
     {
-        Run run = client.addWarning(currentRun.getRunID());
-        if(run == null)
-            message = "impossible d'ajouter un warning";
-        else
-        {
-            currentRun = run;
-            message = null;
-        }
-    }
-    public void nextDay()
-    {
+        if (currentRun == null)
+            return;
         Run run = client.nextDay(currentRun.getRunID());
         if(run == null)
-            message = "impossible de passer un jour";
+            problemeServeur("impossible de passer un jour");
         else
         {
             currentRun = run;
             message = null;
         }
     }
-    public DefeatCause[] getCauses()
+
+    // touché un obstacle
+    public void warning()
     {
-        return new DefeatCause[] { DefeatCause.LATE, DefeatCause.CAUGHT };
+        if (currentRun == null)
+            return;
+        Run run = client.addWarning(currentRun.getRunID());
+        if(run == null)
+            problemeServeur("impossible d'ajouter un avertissement");
+        else
+        {
+            currentRun = run;
+            message = null;
+        }
+    }
+
+    // en retard
+    public void late()
+    {
+        if (currentRun == null)
+            return;
+        Run run = client.lose(currentRun.getRunID(), DefeatCause.LATE);
+        if(run == null)
+            problemeServeur("impossible de perdre cette partie");
+        else
+        {
+            currentRun = run;
+            message = null;
+        }
+    }
+
+    // tombé dans un trou
+    public void fell()
+    {
+        if (currentRun == null)
+            return;
+        Run run = client.lose(currentRun.getRunID(), DefeatCause.FELL);
+        if(run == null)
+            problemeServeur("impossible de perdre cette partie");
+        else
+        {
+            currentRun = run;
+            message = null;
+        }
     }
 
     public void abandon()
     {
+        if (currentRun == null)
+            return;
         Run run = client.abandon(currentRun.getRunID());
         if(run == null)
-            message = "impossible d'abandonner cette partie";
+            problemeServeur("impossible d'abandonner cette partie");
         else
         {
             currentRun = run;
-            message = null;
+            // on relance direct une nouvelle partie
+            newRun();
         }
     }
 
-    public DefeatCause getSelectedCause() {
-        return selectedCause;
-    }
-
-    public void setSelectedCause(DefeatCause selectedCause) {
-        this.selectedCause = selectedCause;
-    }
-
-    public void lose()
+    // si le serveur connait plus la partie on l'oublie
+    private void problemeServeur(String texte)
     {
-        Run run = client.lose(currentRun.getRunID(), selectedCause);
-        if(run == null)
-            message = "impossible de perdre cette partie de cette cause";
-        else
-        {
-            currentRun = run;
-            message = null;
-        }
+        message = texte + " : relance une nouvelle partie";
+        currentRun = null;
     }
 
 }
-
-

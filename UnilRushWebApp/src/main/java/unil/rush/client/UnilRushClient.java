@@ -13,6 +13,7 @@ import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Faculty;
 import unil.rush.domain.Player;
 import unil.rush.domain.Run;
+import unil.rush.domain.Weather;
 
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +26,7 @@ public class UnilRushClient {
     private WebTarget playersTarget;
     private WebTarget runsTarget;
     private WebTarget leaderboardTarget;
+    private WebTarget weatherTarget;
     @PostConstruct
     public void init()
     {
@@ -32,6 +34,7 @@ public class UnilRushClient {
         playersTarget = client.target(BASE_URL).path("players");
         runsTarget = client.target(BASE_URL).path("runs");
         leaderboardTarget = client.target(BASE_URL).path("leaderboard");
+        weatherTarget = client.target(BASE_URL).path("weather");
     }
     public Player addPlayer (String username, Faculty faculty, String password)
     {
@@ -96,6 +99,19 @@ public class UnilRushClient {
 
         if (response.getStatus() == 200)
             return (response.readEntity(Run.class));
+        else
+            return (null);
+    }
+
+    // météo de Lausanne (pour le décor)
+    public Weather getWeather()
+    {
+        Response response = weatherTarget
+                .request(MediaType.APPLICATION_JSON)
+                .get();
+
+        if (response.getStatus() == 200)
+            return (response.readEntity(Weather.class));
         else
             return (null);
     }

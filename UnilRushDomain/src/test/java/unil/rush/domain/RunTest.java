@@ -79,4 +79,32 @@ public class RunTest {
 
 
     }
+
+    @Test
+    void firstDayRoute()
+    {
+        Run r = new Run(UUID.randomUUID());
+        assertEquals(15, r.getTimeLimit());
+        assertEquals(4, r.getObstacleCount());
+        assertEquals(240, r.getSpeed());
+    }
+
+    @Test
+    void laterDaysAreHarderButWithALimit()
+    {
+        Run r = new Run(UUID.randomUUID());
+        r.setDay(20);
+        assertEquals(13, r.getTimeLimit());
+        assertEquals(8, r.getObstacleCount());
+        assertEquals(320, r.getSpeed());
+    }
+
+    @Test
+    void fallingInAHoleLosesTheRun()
+    {
+        Run r = new Run(UUID.randomUUID());
+        r.lose(DefeatCause.FELL);
+        assertEquals(RunStatus.LOST, r.getStatus());
+        assertEquals(DefeatCause.FELL, r.getDefeatCause());
+    }
 }
