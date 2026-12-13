@@ -19,16 +19,43 @@
 
         <p:panel style="width: 600px;">
             <h:form id="jeuForm">
-                <p:commandButton value="Nouvelle partie" action="#{playBean.newRun}" onclick="arreterJeu()"
-                                 update="tableau infos message" oncomplete="nouvellePartie()"/>
+                <!-- espace : partir puis sauter -->
+                <p:hotkey bind="space" action="#{playBean.espace}" process="@this" global="false"/>
+                <!-- toutes les 16 ms le jeu avance (environ 60 images par seconde) -->
+                <p:poll interval="16" intervalType="millisecond" listener="#{playBean.tick}"
+                        process="@this" global="false"/>
+
+                <p:commandButton value="Nouvelle partie" action="#{playBean.newRun}" update="@form"/>
                 <br/>
                 <p:outputLabel id="message" value="#{playBean.message}"/>
                 <br/>
                 <p:outputLabel value="Espace pour sauter. Pars du M1 et arrive à Internef avant le cours de 08:15 !"
                                style="display: block; margin: 8px 0;"/>
 
-                <!-- le jeu (jeu.js) -->
-                <canvas id="jeu" width="560" height="260" style="border: 1px solid #555; border-radius: 4px;"></canvas>
+                <!-- le jeu : l'image est dessinée en Java (Jeu.java), le texte est écrit par-dessus -->
+                <h:panelGroup id="ecran" layout="block"
+                              style="position: relative; width: 560px; height: 260px; margin: 0 auto; overflow: hidden; border: 1px solid #555; border-radius: 4px; text-align: left; color: white; font-family: 'Segoe UI', sans-serif;">
+                    <img src="#{playBean.jeu.image}" width="560" height="260" alt="UNIL Rush" style="display: block;"/>
+                    <span style="position: absolute; left: #{playBean.jeu.positionPlaqueM1}px; top: 196px; width: 28px; line-height: 16px; text-align: center; font-size: 12px; font-weight: bold;">M1</span>
+                    <span style="position: absolute; left: #{playBean.jeu.positionPanneau}px; top: 144px; width: 88px; line-height: 24px; text-align: center; font-size: 16px; font-weight: bold;">Internef</span>
+
+                    <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherInfos}"
+                                  style="position: absolute; left: 0; top: 0; width: 560px; height: 30px; line-height: 30px; background: rgba(0, 0, 0, 0.45); font-size: 14px; font-weight: bold;">
+                        <span style="position: absolute; left: 10px;">Jour #{playBean.jeu.jour}</span>
+                        <span style="position: absolute; left: 75px; color: #{playBean.jeu.heureRouge ? '#ff7b7b' : 'white'};">Heure : #{playBean.jeu.heure}</span>
+                        <span style="position: absolute; left: 185px;">#{playBean.jeu.nomMeteo}</span>
+                        <span style="position: absolute; left: 262px;">M1</span>
+                        <span style="position: absolute; left: 290px; top: 11px; width: 180px; height: 9px; background: rgba(255, 255, 255, 0.3);"></span>
+                        <span style="position: absolute; left: 290px; top: 11px; width: #{playBean.jeu.largeurBarre}px; height: 9px; background: #ffd700;"></span>
+                        <span style="position: absolute; left: 478px;">Internef</span>
+                    </h:panelGroup>
+
+                    <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherMessage}"
+                                  style="position: absolute; left: 50px; top: 80px; width: 460px; height: 80px; background: rgba(0, 0, 0, 0.55); text-align: center;">
+                        <div style="margin-top: 14px; font-size: 20px; font-weight: bold;">#{playBean.jeu.ligne1}</div>
+                        <div style="margin-top: 6px; font-size: 15px;">#{playBean.jeu.ligne2}</div>
+                    </h:panelGroup>
+                </h:panelGroup>
 
                 <p:outputPanel id="tableau">
                     <p:panel rendered="#{playBean.currentRun != null}" style="margin-top: 15px;">
@@ -58,37 +85,14 @@
                                        labelTemplate=""
                                        displayOnly="true" style="width: 300px; height: 14px;"/>
                         <br/>
-                        <p:commandButton value="Abandonner" action="#{playBean.abandon}" onclick="arreterJeu()"
-                                         update="tableau infos message" oncomplete="nouvellePartie()"
+                        <p:commandButton value="Abandonner" action="#{playBean.abandon}" update="@form"
                                          rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
                     </p:panel>
                 </p:outputPanel>
-
-                <!-- infos cachées pour le jeu -->
-                <h:panelGroup id="infos" style="display: none;">
-                    <span id="infoStatut">#{playBean.currentRun.status}</span>
-                    <span id="infoCause">#{playBean.currentRun.defeatCause}</span>
-                    <span id="infoJour">#{playBean.currentRun.day}</span>
-                    <span id="infoTemps">#{playBean.currentRun.timeLimit}</span>
-                    <span id="infoObstacles">#{playBean.currentRun.obstacleCount}</span>
-                    <span id="infoVitesse">#{playBean.currentRun.speed}</span>
-                    <span id="infoMeteo">#{playBean.weather}</span>
-                </h:panelGroup>
-
-                <!-- appelées par le jeu -->
-                <p:remoteCommand name="jourReussi" action="#{playBean.dayWon}"
-                                 update="tableau infos message" oncomplete="apresJourReussi()"/>
-                <p:remoteCommand name="obstacleTouche" action="#{playBean.warning}"
-                                 update="tableau infos message" oncomplete="apresObstacle()"/>
-                <p:remoteCommand name="enRetard" action="#{playBean.late}"
-                                 update="tableau infos message" oncomplete="finDePartie()"/>
-                <p:remoteCommand name="tombe" action="#{playBean.fell}"
-                                 update="tableau infos message" oncomplete="finDePartie()"/>
             </h:form>
             <br/>
             <p:link value="Retour au menu" outcome="Menu"/>
         </p:panel>
     </div>
-    <h:outputScript name="js/jeu.js"/>
 </h:body>
 </html>

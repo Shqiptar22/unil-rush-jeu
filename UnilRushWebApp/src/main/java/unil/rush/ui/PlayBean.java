@@ -3,9 +3,11 @@ package unil.rush.ui;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import org.primefaces.PrimeFaces;
 import unil.rush.client.UnilRushClient;
 import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Run;
+import unil.rush.domain.RunStatus;
 import unil.rush.domain.Weather;
 
 import java.io.Serializable;
@@ -23,9 +25,15 @@ public class PlayBean implements Serializable {
     private Run currentRun;
     private Weather weather;
     private String message;
+    // le jeu (avant c'était jeu.js)
+    private Jeu jeu = new Jeu();
 
     public Run getCurrentRun() {
         return currentRun;
+    }
+
+    public Jeu getJeu() {
+        return jeu;
     }
 
     public Weather getWeather() {
@@ -49,6 +57,7 @@ public class PlayBean implements Serializable {
             // météo juste pour le décor
             weather = client.getWeather();
             message = null;
+            jeu.preparerJournee(currentRun, weather);
         }
 
     }
@@ -57,6 +66,40 @@ public class PlayBean implements Serializable {
     {
         return ((currentRun.getWarnings()*100)/3) ;
 
+    }
+
+    // appelé toutes les 16 ms par le p:poll de Play.xhtml
+    public void tick()
+    {
+        if (!jeu.isEnCourse())
+            return;
+        String evenement = jeu.avancer();
+        if (!evenement.equals(""))
+        {
+            // on prévient le serveur
+            if (evenement.equals("arrive"))
+                dayWon();
+            if (evenement.equals("obstacle"))
+                warning();
+            if (evenement.equals("retard"))
+                late();
+            if (evenement.equals("trou"))
+                fell();
+            // la réponse : c'est fini, nouveau jour, ou on continue (obstacle)
+            if (currentRun == null || currentRun.getStatus() != RunStatus.IN_PROGRESS)
+                jeu.finDePartie(currentRun);
+            else if (evenement.equals("arrive"))
+                jeu.preparerJournee(currentRun, weather);
+            PrimeFaces.current().ajax().update("jeuForm:tableau", "jeuForm:message");
+        }
+        // on redessine l'écran
+        PrimeFaces.current().ajax().update("jeuForm:ecran");
+    }
+
+    // appelé par le p:hotkey quand on appuie sur espace
+    public void espace()
+    {
+        jeu.espace();
     }
 
     // arrivé à Internef à temps
@@ -139,6 +182,7 @@ public class PlayBean implements Serializable {
     {
         message = texte + " : relance une nouvelle partie";
         currentRun = null;
+        jeu.finDePartie(null);
     }
 
 }
