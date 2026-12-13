@@ -71,24 +71,24 @@ public class PlayBean implements Serializable {
     // appelé toutes les 16 ms par le p:poll de Play.xhtml
     public void tick()
     {
-        if (!jeu.isEnCourse())
+        if (!jeu.isEnJeu() || jeu.isEnPause())
             return;
         String evenement = jeu.avancer();
         if (!evenement.equals(""))
         {
             // on prévient le serveur
-            if (evenement.equals("arrive"))
-                dayWon();
-            if (evenement.equals("obstacle"))
+            if (evenement.equals("arrive") && jeu.isEnRetard())
                 warning();
-            if (evenement.equals("retard"))
-                late();
             if (evenement.equals("trou"))
                 fell();
-            // la réponse : c'est fini, nouveau jour, ou on continue (obstacle)
+            if (evenement.equals("chope"))
+                caught();
+            if (evenement.equals("gagne"))
+                dayWon();
+            // la réponse : c'est fini, ou après le message "Bien joué" on passe au jour suivant
             if (currentRun == null || currentRun.getStatus() != RunStatus.IN_PROGRESS)
                 jeu.finDePartie(currentRun);
-            else if (evenement.equals("arrive"))
+            else if (evenement.equals("jourSuivant"))
                 jeu.preparerJournee(currentRun, weather);
             PrimeFaces.current().ajax().update("jeuForm:tableau", "jeuForm:message");
         }
@@ -102,7 +102,13 @@ public class PlayBean implements Serializable {
         jeu.espace();
     }
 
-    // arrivé à Internef à temps
+    // bouton Pause ou touche P
+    public void pause()
+    {
+        jeu.pause();
+    }
+
+    // barre de chargement remplie pendant le cours : jour gagné
     public void dayWon()
     {
         if (currentRun == null)
@@ -117,7 +123,7 @@ public class PlayBean implements Serializable {
         }
     }
 
-    // touché un obstacle
+    // arrivé en retard au cours (au 3e avertissement le serveur met EXPELLED)
     public void warning()
     {
         if (currentRun == null)
@@ -132,12 +138,12 @@ public class PlayBean implements Serializable {
         }
     }
 
-    // en retard
-    public void late()
+    // chopé par le prof avec l'ordi ouvert
+    public void caught()
     {
         if (currentRun == null)
             return;
-        Run run = client.lose(currentRun.getRunID(), DefeatCause.LATE);
+        Run run = client.lose(currentRun.getRunID(), DefeatCause.CAUGHT);
         if(run == null)
             problemeServeur("impossible de perdre cette partie");
         else

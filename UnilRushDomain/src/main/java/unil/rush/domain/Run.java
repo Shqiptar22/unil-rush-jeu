@@ -97,14 +97,22 @@ public class Run {
         int time = 16 - day;
         if (time < 13)
             time = 13;
+        // après le jour 7 : 1 seconde de moins par jour jusqu'à 10 s (en dessous on ne pourrait plus arriver à l'heure)
+        if (day > 7)
+            time = 13 - (day - 7);
+        if (time < 10)
+            time = 10;
         return time;
     }
 
     public int getObstacleCount()
     {
         int obstacles = 3 + day;
-        if (obstacles > 8)
-            obstacles = 8;
+        // après le jour 5 : un obstacle de plus tous les 2 jours, jusqu'à 10 (plus, les sauts ne passent plus)
+        if (day > 5)
+            obstacles = 8 + (day - 4) / 2;
+        if (obstacles > 10)
+            obstacles = 10;
         return obstacles;
     }
 
@@ -112,8 +120,11 @@ public class Run {
     public int getSpeed()
     {
         int speed = 240 + 20 * (day - 1);
-        if (speed > 320)
-            speed = 320;
+        // après le jour 5 ça monte moins vite (+10 par jour), jusqu'à 350
+        if (day > 5)
+            speed = 320 + 10 * (day - 5);
+        if (speed > 350)
+            speed = 350;
         return speed;
     }
 

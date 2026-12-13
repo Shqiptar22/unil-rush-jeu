@@ -94,9 +94,9 @@ public class RunTest {
     {
         Run r = new Run(UUID.randomUUID());
         r.setDay(20);
-        assertEquals(13, r.getTimeLimit());
-        assertEquals(8, r.getObstacleCount());
-        assertEquals(320, r.getSpeed());
+        assertEquals(10, r.getTimeLimit());
+        assertEquals(10, r.getObstacleCount());
+        assertEquals(350, r.getSpeed());
     }
 
     @Test
