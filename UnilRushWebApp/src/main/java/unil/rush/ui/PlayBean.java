@@ -54,7 +54,7 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
-            // météo juste pour le décor
+            // la météo c'est juste pour le décor
             weather = client.getWeather();
             message = null;
             jeu.preparerJournee(currentRun, weather);
@@ -68,7 +68,7 @@ public class PlayBean implements Serializable {
 
     }
 
-    // appelé toutes les 16 ms par le p:poll de Play.xhtml
+    // le p:poll de Play.xhtml appelle sa toutes les 16 ms
     public void tick()
     {
         if (!jeu.isEnJeu() || jeu.isEnPause())
@@ -76,27 +76,27 @@ public class PlayBean implements Serializable {
         String evenement = jeu.avancer();
         if (!evenement.equals(""))
         {
-            // on prévient le serveur
+            // on dit au serveur ce qui s'est passé
             if (evenement.equals("arrive") && jeu.isEnRetard())
+                warning();
+            if (evenement.equals("chope"))
                 warning();
             if (evenement.equals("trou"))
                 fell();
-            if (evenement.equals("chope"))
-                caught();
             if (evenement.equals("gagne"))
                 dayWon();
-            // la réponse : c'est fini, ou après le message "Bien joué" on passe au jour suivant
+            // apres soit c'est fini, soit apres le "Bien joué" on passe au jour suivant
             if (currentRun == null || currentRun.getStatus() != RunStatus.IN_PROGRESS)
                 jeu.finDePartie(currentRun);
             else if (evenement.equals("jourSuivant"))
                 jeu.preparerJournee(currentRun, weather);
             PrimeFaces.current().ajax().update("jeuForm:tableau", "jeuForm:message");
         }
-        // on redessine l'écran
+        // on redessine l'ecran
         PrimeFaces.current().ajax().update("jeuForm:ecran");
     }
 
-    // appelé par le p:hotkey quand on appuie sur espace
+    // quand on appuie sur espace (p:hotkey)
     public void espace()
     {
         jeu.espace();
@@ -108,7 +108,7 @@ public class PlayBean implements Serializable {
         jeu.pause();
     }
 
-    // barre de chargement remplie pendant le cours : jour gagné
+    // la barre est pleine au cours -> jour gagné
     public void dayWon()
     {
         if (currentRun == null)
@@ -123,7 +123,7 @@ public class PlayBean implements Serializable {
         }
     }
 
-    // arrivé en retard au cours (au 3e avertissement le serveur met EXPELLED)
+    // en retard au cours ou chopé par le prof avec l'ordi (au 3e le serveur met EXPELLED)
     public void warning()
     {
         if (currentRun == null)
@@ -131,21 +131,6 @@ public class PlayBean implements Serializable {
         Run run = client.addWarning(currentRun.getRunID());
         if(run == null)
             problemeServeur("impossible d'ajouter un avertissement");
-        else
-        {
-            currentRun = run;
-            message = null;
-        }
-    }
-
-    // chopé par le prof avec l'ordi ouvert
-    public void caught()
-    {
-        if (currentRun == null)
-            return;
-        Run run = client.lose(currentRun.getRunID(), DefeatCause.CAUGHT);
-        if(run == null)
-            problemeServeur("impossible de perdre cette partie");
         else
         {
             currentRun = run;

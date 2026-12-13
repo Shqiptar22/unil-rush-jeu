@@ -20,64 +20,65 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Random;
 
-// jeu de la page Jouer : chaque jour il y a 2 phases
-// 1) la course du M1 à Internef avant 8h15 : le perso court tout seul, on saute avec espace
-//    si on arrive en retard on prend un avertissement
-// 2) le cours à Internef : on ouvre et ferme son ordi avec espace pour remplir la barre de chargement,
-//    mais si le prof se retourne et voit l'ordi ouvert on est chopé
-// PlayBean fait avancer le jeu environ 60 fois par seconde (p:poll) et prévient le serveur
+// le jeu de la page Jouer, chaque jour y a 2 parties :
+// 1) la course du M1 jusqu'à Internef avant 8h15, le perso court tout seul et on saute avec espace
+//    si on arrive en retard -> avertissement
+// 2) le cours à Internef : espace pour ouvrir/fermer l'ordi et faut remplir la barre de chargement
+//    mais si le prof se retourne et qu'il voit l'ordi ouvert t'es chopé (avertissement aussi)
+// c'est PlayBean qui fait avancer le jeu genre 60 fois par seconde (avec le p:poll) et qui prévient le serveur
 public class Jeu
 {
     private static final int LARGEUR = 560;
     private static final int HAUTEUR = 260;
-    private static final int SOL = 224;              // y du sol
-    private static final int LONGUEUR = 3000;        // distance jusqu'à Internef
-    private static final int POSITION_JOUEUR = 90;   // le perso reste toujours là à l'écran
+    private static final int SOL = 224;              // le y du sol
+    private static final int LONGUEUR = 3000;        // la distance jusqu'a Internef
+    private static final int POSITION_JOUEUR = 90;   // le perso reste toujours à x = 90 (c'est le décor qui défile)
 
-    // les états : attente, pret, course, arrivee (message de 2 s devant Internef), cours, reussi (message de 2 s) et fini
+    // les états du jeu : attente, pret, course, arrivee (le message de 2s devant Internef), cours,
+    // chope (message de 2s quand le prof t'a vu), reussi (message de 2s aussi) et fini
     private String etat = "attente";
     private String texteFin = "";
 
-    // infos du jour
+    // les infos du jour
     private int jour = 1;
     private int tempsLimite = 15;
     private int nbObstacles = 4;
-    private int vitesse = 240;                  // px par seconde
-    private Weather meteo = Weather.CLEAR;      // juste pour le décor
+    private int vitesse = 240;                  // en px par seconde
+    private Weather meteo = Weather.CLEAR;      // sa change rien c'est juste pour le décor
 
     // le perso
     private double distance = 0;
     private double joueurY = SOL;
     private double vitesseY = 0;
     private boolean auSol = true;
-    private double sonne = 0;           // temps où il est sonné après un obstacle
+    private double sonne = 0;           // combien de temps il est sonné quand il touche un obstacle
     private double tempsRestant = 0;
-    private double pas = 0;             // pour animer les jambes
+    private double pas = 0;             // pour faire bouger les jambes
 
     private List<Obstacle> obstacles = new ArrayList<>();
     private double[] gouttesX = new double[0];
     private double[] gouttesY = new double[0];
     private double eclair = 0;
     private long dernierTemps = 0;
-    private long debut = 0;             // quand le message du jour est apparu
-    private long dernierEspace = 0;     // le dernier appui sur espace
-    private double transition = 0;      // temps qui reste pour un message de transition (2 s)
-    private boolean enPause = false;    // true = tout est figé
+    private long debut = 0;             // le moment ou le message du jour s'affiche
+    private long dernierEspace = 0;     // la derniere fois qu'on a appuyé sur espace
+    private double transition = 0;      // temps qui reste pour le message de transition (2s)
+    private boolean enPause = false;    // true = tout est en pause
 
-    // le cours à Internef
-    private static final double TEMPS_CHARGEMENT = 6;   // secondes d'ordi pour remplir la barre
-    private static final double TEMPS_LIGNE = 3;        // le prof écrit une ligne au tableau en 3 s
-    private boolean enClasse = false;   // true = on dessine la salle de cours
-    private String profEtat = "ecrit";  // ecrit, tourne, regarde ou chope
-    private double profTemps = 0;       // temps avant que le prof change
-    private double profX = 116;         // où il est devant le tableau
-    private double craie = 0;           // depuis combien de temps il écrit (pour le tableau)
+    // pour le cours à Internef
+    private static final double TEMPS_CHARGEMENT = 6;   // faut 6 secondes d'ordi pour remplir la barre
+    private static final double TEMPS_LIGNE = 3;        // le prof met 3 sec pour écrire une ligne au tableau
+    private boolean enClasse = false;   // true = on dessine la salle de cours (pas la rue)
+    private String profEtat = "ecrit";  // ce que fait le prof : ecrit, tourne, regarde ou chope
+    private double profTemps = 0;       // temps avant que le prof fasse autre chose
+    private double profX = 116;         // ou il est devant le tableau
+    private double craie = 0;           // depuis combien de temps il écrit (pour dessiner le tableau)
     private boolean ordiOuvert = false;
-    private double chargement = 0;      // la barre de chargement, de 0 à 1
+    private double chargement = 0;      // la barre de chargement (0 = vide, 1 = pleine)
 
     private Graphics2D g;       // pour dessiner l'image
 
-    // un obstacle du chemin
+    // un obstacle sur le chemin
     private static class Obstacle
     {
         double x;
@@ -87,9 +88,9 @@ public class Jeu
     }
 
 
-    // ---- préparer un jour ----
+    // ---- préparer le jour ----
 
-    // motifs d'obstacles (bloc1 = 1 bloc, bloc2 = 2 blocs)
+    // les motifs d'obstacles (bloc1 = 1 bloc et bloc2 = 2 blocs l'un sur l'autre)
     private static final String[][] MOTIFS_FACILES = {
             {"banc"},
             {"bloc1"},
@@ -114,10 +115,10 @@ public class Jeu
             {"bloc2", "trou"}
     };
 
-    // après nouvelle partie et quand on a gagné le jour (barre de chargement pleine)
+    // appelé quand on fait nouvelle partie et quand on a gagné le jour (barre pleine)
     public void preparerJournee(Run run, Weather weather)
     {
-        // ça vient du domaine (Run)
+        // sa vient du domaine (Run)
         jour = run.getDay();
         tempsLimite = run.getTimeLimit();
         nbObstacles = run.getObstacleCount();
@@ -133,7 +134,7 @@ public class Jeu
         sonne = 0;
         tempsRestant = tempsLimite;
 
-        // motifs au hasard, les faciles au début et les durs à la fin
+        // on prend des motifs au hasard, les faciles au début et les durs à la fin
         Random hasard = new Random();
         List<String> suite = new ArrayList<>();
         while (suite.size() < nbObstacles)
@@ -146,13 +147,13 @@ public class Jeu
                 suite.add(motif[k]);
         }
 
-        // l'escalier au milieu et rien juste après
+        // l'escalier au milieu et juste après on met rien (pause)
         int milieu = nbObstacles / 2;
         suite.set(milieu, "escalier");
         if (milieu + 1 < suite.size())
             suite.set(milieu + 1, "pause");
 
-        // on place les obstacles avec le même écart entre 450 et 2650
+        // on place les obstacles avec le meme ecart entre 450 et 2650
         obstacles = new ArrayList<>();
         double place = 2200.0 / nbObstacles;
         for (int i = 0; i < suite.size(); i++)
@@ -186,13 +187,13 @@ public class Jeu
         debut = System.nanoTime();
     }
 
-    // après le message d'arrivée : le cours commence (le prof écrit au tableau, l'ordi est fermé)
+    // après le message d'arrivée le cours commence (le prof écrit et l'ordi est fermé)
     private void entrerEnCours()
     {
         enClasse = true;
         etat = "cours";
         profEtat = "ecrit";
-        profTemps = 3 + Math.random() * 1.5;    // la 1ère fois il écrit un peu plus longtemps
+        profTemps = 3 + Math.random() * 1.5;    // la 1ere fois il écrit un peu plus longtemps comme sa on a le temps
         profX = 116;
         craie = 0;
         ordiOuvert = false;
@@ -212,7 +213,7 @@ public class Jeu
         return "Soleil";
     }
 
-    // pluie ou neige (décor)
+    // la pluie ou la neige (pour le décor)
     private void creerMeteo()
     {
         int nb = 0;
@@ -230,27 +231,28 @@ public class Jeu
     }
 
 
-    // ---- appelées par PlayBean ----
+    // ---- les méthodes que PlayBean appelle ----
 
-    // true quand le jeu avance : la course, le cours et les messages de transition
+    // true quand le jeu avance (la course, le cours et les messages de transition)
     public boolean isEnJeu()
     {
-        return etat.equals("course") || etat.equals("arrivee") || etat.equals("cours") || etat.equals("reussi");
+        return etat.equals("course") || etat.equals("arrivee") || etat.equals("cours") || etat.equals("chope")
+                || etat.equals("reussi");
     }
 
-    // après 8h15 on est en retard (mais on continue jusqu'à Internef)
+    // après 8h15 t'es en retard (mais tu continues quand meme jusqu'à Internef)
     public boolean isEnRetard()
     {
         return tempsRestant < 0;
     }
 
-    // bouton Pause ou touche P : on fige le jeu, ou on repart
+    // bouton Pause ou touche P -> on met en pause ou on repart
     public void pause()
     {
         if (!isEnJeu())
-            return;         // pas de pause avant le départ ou après la fin
+            return;         // pas de pause avant de partir ou quand c'est fini
         enPause = !enPause;
-        dernierTemps = System.nanoTime();   // le temps passé en pause ne compte pas
+        dernierTemps = System.nanoTime();   // sinon le temps de la pause compterait
     }
 
     public boolean isEnPause()
@@ -266,8 +268,6 @@ public class Jeu
             texteFin = "La partie n'existe plus sur le serveur";
         else if (run.getStatus() == RunStatus.ABANDONED)
             texteFin = "Partie abandonnée";
-        else if (run.getDefeatCause() == DefeatCause.CAUGHT)
-            texteFin = "Le prof t'a chopé sur ton ordi : expulsé !";
         else if (run.getDefeatCause() == DefeatCause.EXPELLED)
             texteFin = "Renvoyé : 3 avertissements !";
         else if (run.getDefeatCause() == DefeatCause.FELL)
@@ -277,19 +277,19 @@ public class Jeu
     }
 
 
-    // ---- clavier ----
+    // ---- le clavier ----
 
-    // quand on appuie sur espace (p:hotkey)
+    // quand on appuie sur espace (avec le p:hotkey)
     public void espace()
     {
         if (enPause)
-            return;         // en pause espace ne fait rien (sinon on pourrait fermer l'ordi en trichant)
+            return;         // en pause espace marche pas (sinon on pourrait tricher et fermer l'ordi)
         long maintenant = System.nanoTime();
-        // si on garde le doigt sur espace, le clavier répète la touche très vite : on ignore ces répétitions
-        boolean repetition = maintenant - dernierEspace < 150000000L;     // moins de 0,15 s
+        // si on reste appuyé sur espace le clavier répète la touche super vite donc on les ignore
+        boolean repetition = maintenant - dernierEspace < 150000000L;     // moins de 0,15 sec
         dernierEspace = maintenant;
-        // juste après un nouveau message on attend un peu, sinon on n'a pas le temps de le lire
-        boolean tropTot = maintenant - debut < 700000000L;                // moins de 0,7 s
+        // juste après un nouveau message on attend un peu sinon on a pas le temps de le lire
+        boolean tropTot = maintenant - debut < 700000000L;                // moins de 0,7 sec
 
         if (etat.equals("pret") && !tropTot)
         {
@@ -302,28 +302,28 @@ public class Jeu
             auSol = false;
         }
         else if (etat.equals("cours") && !repetition)
-            ordiOuvert = !ordiOuvert;       // ouvrir ou fermer l'ordi
+            ordiOuvert = !ordiOuvert;       // ouvre ou ferme l'ordi
     }
 
 
-    // ---- boucle du jeu ----
+    // ---- la boucle du jeu ----
 
-    // appelé à chaque image (environ 60 fois par seconde)
-    // renvoie ce qui s'est passé : "" (rien)
-    // pendant la course : "arrive" (devant Internef) ou "trou"
-    // pendant le cours : "chope" (le prof a vu l'ordi) ou "gagne" (barre pleine)
-    // à la fin du message "Bien joué" du cours : "jourSuivant"
+    // appelé à chaque image (genre 60 fois par seconde)
+    // sa renvoie ce qui s'est passé : "" = rien
+    // course -> "arrive" (devant Internef) ou "trou"
+    // cours -> "chope" (le prof a vu l'ordi, avertissement) ou "gagne" (barre pleine)
+    // et à la fin du message "Bien joué" -> "jourSuivant"
     public String avancer()
     {
         long maintenant = System.nanoTime();
         double dt = (maintenant - dernierTemps) / 1000000000.0;
         dernierTemps = maintenant;
         if (dt > 0.05)
-            dt = 0.05;      // si l'onglet était caché
+            dt = 0.05;      // au cas ou l'onglet était caché
         animerMeteo(dt);
 
-        // un message de transition reste 2 secondes
-        if (etat.equals("arrivee") || etat.equals("reussi"))
+        // les messages de transition restent 2 sec
+        if (etat.equals("arrivee") || etat.equals("chope") || etat.equals("reussi"))
         {
             transition = transition - dt;
             if (transition > 0)
@@ -333,9 +333,18 @@ public class Jeu
                 entrerEnCours();
                 return "";
             }
+            if (etat.equals("chope"))
+            {
+                // le cours reprend, l'ordi est fermé et le prof réécrit (on garde la barre)
+                etat = "cours";
+                ordiOuvert = false;
+                profEtat = "ecrit";
+                profTemps = 1.5 + Math.random() * 2.5;
+                return "";
+            }
             return "jourSuivant";
         }
-        // des petits pas de 1/60 s comme avant, sinon on peut passer à travers un obstacle
+        // on avance par petits pas de 1/60 sec sinon on peut passer à travers un obstacle
         int nbPas = (int) Math.ceil(dt * 60);
         for (int i = 0; i < nbPas; i++)
         {
@@ -352,27 +361,27 @@ public class Jeu
 
     private String mettreAJour(double dt)
     {
-        // le chrono (après 8h15 il continue : on sera en retard)
+        // le chrono (après 8h15 il continue, t'es juste en retard)
         tempsRestant = tempsRestant - dt;
 
         // il court tout seul
         double v = vitesse;
         if (sonne > 0)
         {
-            sonne = sonne - dt;     // sonné, il bouge plus
+            sonne = sonne - dt;     // il est sonné donc il bouge plus
             v = 0;
         }
-        // on avance sauf si un bloc est plus haut que les pieds
+        // on avance sauf si y a un bloc plus haut que ses pieds
         double nouvelleDistance = distance + v * dt;
         if (hauteurSol(nouvelleDistance) > SOL - joueurY)
             nouvelleDistance = distance;
         pas = pas + (nouvelleDistance - distance);
         distance = nouvelleDistance;
 
-        // saut et chute
+        // le saut et la chute
         double sol = SOL - hauteurSol(distance);
         if (auSol && joueurY < sol)
-            auSol = false;          // plus rien sous les pieds, il tombe
+            auSol = false;          // y a plus rien sous ses pieds donc il tombe
         if (!auSol)
         {
             vitesseY = vitesseY + 1500 * dt;
@@ -389,7 +398,7 @@ public class Jeu
         if (joueurY > HAUTEUR + 60)
             return "trou";
 
-        // banc, cône ou poubelle touché = sonné, on perd du temps (les blocs on peut monter dessus)
+        // si il touche un banc, un cône ou une poubelle il est sonné et perd du temps (sur les blocs on peut monter)
         for (int i = 0; i < obstacles.size(); i++)
         {
             Obstacle o = obstacles.get(i);
@@ -407,7 +416,7 @@ public class Jeu
             }
         }
 
-        // arrivé à Internef : un message pendant 2 s puis le cours
+        // arrivé à Internef -> message pendant 2 sec et après le cours
         if (distance >= LONGUEUR)
         {
             etat = "arrivee";
@@ -417,7 +426,7 @@ public class Jeu
         return "";
     }
 
-    // est-ce qu'il touche un objet
+    // check si il touche un objet
     private boolean touche(double objetX, int largeur, int hauteur)
     {
         double gauche = distance - 10;
@@ -427,7 +436,7 @@ public class Jeu
         return false;
     }
 
-    // hauteur du sol à cet endroit (0 = la rue, -1000 = un trou)
+    // la hauteur du sol à cet endroit (0 = la rue, -1000 = un trou)
     private double hauteurSol(double d)
     {
         double hauteur = 0;
@@ -485,15 +494,15 @@ public class Jeu
 
     private String mettreAJourCours(double dt)
     {
-        // le prof : il écrit au tableau, il se retourne, il regarde la salle, et ça recommence
+        // le prof écrit au tableau, se retourne, regarde la salle et sa recommence
         profTemps = profTemps - dt;
         if (profTemps <= 0)
         {
             if (profEtat.equals("ecrit"))
             {
                 profEtat = "tourne";
-                // chaque jour il se retourne un peu plus vite : 0,7 s au jour 1, 0,4 s au jour 7,
-                // puis encore 0,02 s de moins par jour jusqu'à 0,3 s
+                // chaque jour il se retourne un peu plus vite : 0,7 sec au jour 1, 0,4 sec au jour 7
+                // et après encore 0,02 sec de moins par jour jusqu'à 0,3 sec
                 profTemps = 0.7 - 0.05 * (jour - 1);
                 if (jour > 7)
                     profTemps = 0.4 - 0.02 * (jour - 7);
@@ -512,14 +521,14 @@ public class Jeu
             }
         }
 
-        // quand il écrit, la craie avance (4 lignes puis il efface le tableau)
+        // quand il écrit la craie avance (4 lignes et après il efface tout)
         if (profEtat.equals("ecrit"))
         {
             craie = craie + dt;
             if (craie >= 4 * TEMPS_LIGNE)
                 craie = 0;
         }
-        // il marche jusqu'à la craie (sa main est 36 px à droite)
+        // il marche jusqu'à la craie (sa main est à 36 px à droite)
         double cible = mainX() - 36;
         if (profX < cible)
             profX = Math.min(cible, profX + 240 * dt);
@@ -529,16 +538,18 @@ public class Jeu
         // l'ordi
         if (ordiOuvert)
         {
-            // il regarde la salle et ton ordi est ouvert : chopé !
+            // il regarde et ton ordi est ouvert -> chopé ! (avertissement + message 2 sec)
             if (profEtat.equals("regarde"))
             {
                 profEtat = "chope";
+                etat = "chope";
+                transition = 2;
                 return "chope";
             }
             chargement = chargement + dt / TEMPS_CHARGEMENT;
             if (chargement >= 1)
             {
-                // barre pleine : un message pendant 2 s puis le jour suivant
+                // barre pleine -> message 2 sec et après jour suivant
                 chargement = 1;
                 etat = "reussi";
                 transition = 2;
@@ -548,24 +559,24 @@ public class Jeu
         return "";
     }
 
-    // où est la craie sur la ligne du tableau en train d'être écrite
+    // ou est la craie sur la ligne qu'il est en train d'écrire
     private double mainX()
     {
         double lignes = craie / TEMPS_LIGNE;
-        double partie = lignes - (int) lignes;      // de 0 à 1 sur la ligne
+        double partie = lignes - (int) lignes;      // entre 0 et 1 sur la ligne
         return 148 + partie * 264;
     }
 
 
-    // ---- dessin (pixel art) ----
+    // ---- le dessin (pixel art) ----
 
-    // taille d'un carré
+    // la taille d'un carré
     private static final int P = 4;
-    // contour noir
+    // le contour noir
     private static final Color CONTOUR = Color.decode("#14141a");
     private static final int EPAISSEUR = 3;      // en pixels
 
-    // contour noir autour d'un rectangle (à faire avant la couleur)
+    // contour noir autour d'un rectangle (faut le faire avant la couleur)
     private void contour(int x, int y, int largeur, int hauteur)
     {
         g.setColor(CONTOUR);
@@ -577,7 +588,7 @@ public class Jeu
         return (int) Math.round(v / P) * P;
     }
 
-    // les dessins sont en texte : 1 lettre = 1 carré, "." = vide
+    // les dessins c'est du texte : 1 lettre = 1 carré et "." = rien
     private Color couleur(char lettre)
     {
         switch (lettre)
@@ -588,7 +599,7 @@ public class Jeu
             case 'b': return Color.decode("#ff3b3b");   // t-shirt
             case 's': return Color.decode("#ffd23f");   // sac
             case 'j': return Color.decode("#2f6bff");   // jean
-            case 'k': return Color.decode("#1b3f9e");   // jean plus foncé
+            case 'k': return Color.decode("#1b3f9e");   // jean mais plus foncé
             case 'c': return Color.decode("#f5f5f5");   // baskets
             case 'm': return Color.decode("#d07a35");   // banc
             case 'n': return Color.decode("#8a4a1a");   // banc foncé
@@ -606,11 +617,11 @@ public class Jeu
             case 'v': return Color.decode("#2fb54d");   // sapin
             case 't': return Color.decode("#8a5a2e");   // tronc
             case 'y': return Color.decode("#ffe14d");   // soleil
-            // le cours
+            // pour le cours
             case 'G': return Color.decode("#c4c4c4");   // cheveux gris du prof
             case 'L': return Color.decode("#6f7782");   // lunettes du prof
             case 'S': return Color.decode("#b3a395");   // barbe de 3 jours du prof
-            case 'H': return Color.decode("#ffcc99");   // bras du prof (comme la peau, mais ils ne rougissent pas)
+            case 'H': return Color.decode("#ffcc99");   // bras du prof (pareil que la peau mais comme sa ils deviennent pas rouges)
             case 'Q': return Color.decode("#8cc0ec");   // polo bleu du prof
             case 'K': return Color.decode("#5b8fc4");   // col du polo
             case 'P': return Color.decode("#3b3d52");   // pantalon du prof
@@ -627,7 +638,7 @@ public class Jeu
         }
     }
 
-    // le perso : le corps puis les jambes
+    // le perso : le corps et après les jambes
     private static final String[] CORPS = {
             "..hhhh..",
             ".hhhhhh.",
@@ -739,7 +750,7 @@ public class Jeu
             ".yyyyy.",
             "..yyy.."
     };
-    // un étudiant vu de dos : '1' = cheveux, '2' = pull et '3' = peau (on met les couleurs avec remplacer)
+    // un étudiant de dos : '1' = cheveux, '2' = pull, '3' = peau (les vraies couleurs on les met avec remplacer)
     private static final String[] ELEVE = {
             "..1111..",
             ".111111.",
@@ -752,7 +763,7 @@ public class Jeu
             "22222222",
             "22222222"
     };
-    // pareil avec une coiffure afro (plus grosse et ronde)
+    // pareil mais avec une coupe afro
     private static final String[] ELEVE_AFRO = {
             ".111111.",
             "11111111",
@@ -765,7 +776,7 @@ public class Jeu
             "22222222",
             "22222222"
     };
-    // un étudiant tourné vers la droite (il parle à son voisin) : on voit son visage de profil
+    // un étudiant tourné à droite (il parle à son voisin) donc on voit sa tête de profil
     private static final String[] ELEVE_PROFIL = {
             "..1111..",
             ".111111.",
@@ -778,7 +789,7 @@ public class Jeu
             "22222222",
             "22222222"
     };
-    // moi vu de dos (t-shirt rouge et sac jaune comme dans la course)
+    // moi de dos (t-shirt rouge et sac jaune comme dans la course)
     private static final String[] JOUEUR_DOS = {
             "..hhhh..",
             ".hhhhhh.",
@@ -791,8 +802,8 @@ public class Jeu
             "bbssssbb",
             "bbssssbb"
     };
-    // le prof : cheveux gris courts, lunettes, barbe de 3 jours et polo bleu à manches courtes
-    // de dos, il écrit au tableau (le bras levé à droite avec la craie)
+    // le prof : cheveux gris courts, lunettes, barbe de 3 jours et polo bleu
+    // de dos quand il écrit au tableau (bras levé avec la craie)
     private static final String[] PROF_DOS = {
             ".........i",
             ".........p",
@@ -813,7 +824,7 @@ public class Jeu
             "..PP..PP..",
             ".fff..fff."
     };
-    // de profil : il est en train de se retourner
+    // de profil quand il se retourne
     private static final String[] PROF_PROFIL = {
             "...GGGG...",
             "..GGGGGG..",
@@ -834,7 +845,7 @@ public class Jeu
             "...PPPP...",
             "...fffff.."
     };
-    // de face : il regarde la salle
+    // de face quand il regarde la salle
     private static final String[] PROF_FACE = {
             "..GGGGGG..",
             ".GGGGGGGG.",
@@ -855,17 +866,17 @@ public class Jeu
             "..PP..PP..",
             ".fff..fff."
     };
-    // largeur des mots écrits à la craie
+    // la largeur des mots à la craie
     private static final int[] MOTS = {20, 12, 28, 16, 8, 24, 16, 20, 12, 24, 32, 8};
-    // les autres étudiants (8 au 1er rang puis 6 au 2e) : cheveux, pull, peau (p = claire, D = foncée)
-    // et la forme : "dos", "afro", "droite" ou "gauche" (tourné vers son voisin)
+    // les autres étudiants (8 au 1er rang et 6 au 2e) : cheveux, pull, peau (p = claire, D = foncée)
+    // et la forme : "dos", "afro", "droite" ou "gauche" (tourné vers le voisin)
     private static final char[] CHEVEUX = {'B', 'N', 'h', 'N', 'h', 'N', 'B', 'N', 'R', 'N', 'h', 'B', 'N', 'h'};
     private static final char[] PULLS = {'A', 'O', 'M', 'V', 'A', 'V', 'M', 'O', 'V', 'M', 'A', 'O', 'V', 'A'};
     private static final char[] PEAUX = {'p', 'D', 'p', 'D', 'p', 'p', 'p', 'D', 'p', 'D', 'p', 'p', 'D', 'p'};
     private static final String[] FORMES = {"dos", "afro", "dos", "droite", "gauche", "dos", "dos", "dos",
             "dos", "afro", "dos", "dos", "dos", "dos"};
 
-    // le même dessin mais une lettre remplacée par une autre (= une autre couleur)
+    // renvoie le meme dessin mais avec une lettre changée (donc une autre couleur)
     private String[] remplacer(String[] sprite, char avant, char apres)
     {
         String[] nouveau = new String[sprite.length];
@@ -874,14 +885,14 @@ public class Jeu
         return nouveau;
     }
 
-    // d'abord le contour puis les couleurs
+    // d'abord le contour et après les couleurs
     private void dessinerSprite(String[] sprite, double x, double y)
     {
         dessinerContour(sprite, x, y);
         dessinerCouleurs(sprite, x, y);
     }
 
-    // contour noir
+    // le contour noir
     private void dessinerContour(String[] sprite, double x, double y)
     {
         int gauche = arrondir(x);
@@ -896,7 +907,7 @@ public class Jeu
         }
     }
 
-    // couleurs
+    // les couleurs
     private void dessinerCouleurs(String[] sprite, double x, double y)
     {
         int gauche = arrondir(x);
@@ -915,13 +926,13 @@ public class Jeu
         }
     }
 
-    // position à l'écran
+    // la position à l'écran
     private double ecranX(double x)
     {
         return x - distance + POSITION_JOUEUR;
     }
 
-    // l'image du jeu, en texte pour la balise <img> de la page (data:image/png;base64,...)
+    // l'image du jeu en texte pour mettre dans le <img> de la page (data:image/png;base64,...)
     public String getImage()
     {
         BufferedImage image = new BufferedImage(LARGEUR, HAUTEUR, BufferedImage.TYPE_INT_RGB);
@@ -942,12 +953,12 @@ public class Jeu
         }
         g.dispose();
 
-        // l'image en PNG puis en texte
-        // le PNG est un peu moins compressé : c'est plus rapide, pour tenir 60 images par seconde
+        // on met l'image en PNG et après en texte
+        // le PNG est un peu moins compressé, c'est plus rapide pour arriver à 60 images par seconde
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         try
         {
-            ImageIO.setUseCache(false);     // tout en mémoire, pas de fichier temporaire
+            ImageIO.setUseCache(false);     // tout en mémoire (pas de fichier temporaire)
             ImageWriter ecrivain = ImageIO.getImageWritersByFormatName("png").next();
             ImageWriteParam reglages = ecrivain.getDefaultWriteParam();
             reglages.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
@@ -965,7 +976,7 @@ public class Jeu
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(png.toByteArray());
     }
 
-    // les 4 couleurs du ciel selon la météo (aussi pour les fenêtres de la salle)
+    // les 4 couleurs du ciel selon la météo (on s'en sert aussi pour les fenetres de la salle)
     private String[] couleursCiel()
     {
         if (meteo == Weather.CLOUDY)
@@ -981,7 +992,7 @@ public class Jeu
 
     private void dessinerCiel()
     {
-        // ciel en 4 bandes selon la météo
+        // le ciel en 4 bandes
         String[] bandes = couleursCiel();
         for (int i = 0; i < 4; i++)
         {
@@ -1013,7 +1024,7 @@ public class Jeu
 
     private void dessinerDecor()
     {
-        // bâtiments au fond
+        // les batiments au fond
         Color couleurMur = Color.decode("#8b9fbb");
         Color couleurFenetre = Color.decode("#cfe0f7");
         if (meteo == Weather.STORM)
@@ -1035,7 +1046,7 @@ public class Jeu
                     g.fillRect(x + 12 + col * 16, y, 8, 8);
             }
         }
-        // sapins
+        // les sapins
         decalage = (distance * 0.6) % 220;
         for (int i = 0; i < 4; i++)
         {
@@ -1050,12 +1061,12 @@ public class Jeu
         if (meteo == Weather.SNOW)
             g.setColor(Color.decode("#e9eef3"));
         g.fillRect(0, SOL, LARGEUR, HAUTEUR - SOL);
-        // bord du trottoir
+        // le bord du trottoir
         g.setColor(Color.decode("#e6e6f0"));
         g.fillRect(0, SOL, LARGEUR, P);
         g.setColor(CONTOUR);
         g.fillRect(0, SOL, LARGEUR, EPAISSEUR);
-        // joints des pavés
+        // les joints des pavés
         g.setColor(new Color(0, 0, 0, 64));
         double decalage = distance % 40;
         for (double x = -decalage; x < LARGEUR; x = x + 40)
@@ -1067,32 +1078,32 @@ public class Jeu
         // le M1 au départ
         int x = arrondir(ecranX(-140));
         if (x < -140)
-            return;      // plus visible
+            return;      // on le voit plus
         int y = SOL - 64;
-        // contours
+        // les contours
         contour(x + 4, y, 120, 8);
         contour(x, y + 8, 128, 44);
         contour(x + 4, y + 52, 120, 4);
         contour(x + 12, y + 56, 16, 8);
         contour(x + 100, y + 56, 16, 8);
-        // caisse
+        // la caisse
         g.setColor(Color.decode("#f2f4f7"));
         g.fillRect(x, y + 8, 128, 44);
-        // parties bleues
+        // les parties bleues
         g.setColor(Color.decode("#3949c4"));
         g.fillRect(x + 4, y, 120, 8);
         g.fillRect(x, y + 36, 128, 4);
         g.fillRect(x + 48, y + 12, 20, 40);
-        // fenêtres
+        // les fenetres
         g.setColor(Color.decode("#8fd3ff"));
         g.fillRect(x + 8, y + 12, 32, 16);
         g.fillRect(x + 52, y + 16, 12, 16);
         g.fillRect(x + 76, y + 12, 24, 16);
         g.fillRect(x + 108, y + 12, 16, 20);
-        // plaque M1 (le texte "M1" est écrit par la page)
+        // la plaque M1 (le texte "M1" c'est la page qui l'écrit)
         g.setColor(Color.decode("#3949c4"));
         g.fillRect(x + 96, y + 36, 28, 16);
-        // roues
+        // les roues
         g.setColor(Color.decode("#333333"));
         g.fillRect(x + 4, y + 52, 120, 4);
         g.fillRect(x + 12, y + 56, 16, 8);
@@ -1103,22 +1114,22 @@ public class Jeu
     {
         int x = arrondir(ecranX(LONGUEUR - 30));
         if (x > LARGEUR)
-            return;      // pas encore visible
+            return;      // on le voit pas encore
         // la tour
         contour(x + 100, SOL - 188, 200, 188);
         g.setColor(Color.decode("#7a7268"));
         g.fillRect(x + 100, SOL - 188, 200, 188);
-        // fenêtres des étages
+        // les fenetres des étages
         g.setColor(Color.decode("#bfe3ff"));
         for (int ligne = 0; ligne < 5; ligne++)
         {
             for (int col = 0; col < 12; col++)
                 g.fillRect(x + 108 + col * 16, SOL - 180 + ligne * 20, 12, 8);
         }
-        // corniche
+        // la corniche
         g.setColor(Color.decode("#57534c"));
         g.fillRect(x + 96, SOL - 88, 208, 4);
-        // panneau (le texte "Internef" est écrit par la page) et entrée
+        // le panneau (le texte "Internef" c'est la page qui l'écrit) et l'entrée
         g.setColor(Color.decode("#2b2b2b"));
         g.fillRect(x + 104, SOL - 80, 88, 24);
         g.setColor(Color.decode("#3a3a3a"));
@@ -1126,11 +1137,11 @@ public class Jeu
         g.setColor(Color.decode("#8fd3ff"));
         g.fillRect(x + 124, SOL - 44, 20, 44);
         g.fillRect(x + 148, SOL - 44, 20, 44);
-        // vitres du hall
+        // les vitres du hall
         g.setColor(Color.decode("#bfe3ff"));
         g.fillRect(x + 204, SOL - 72, 36, 40);
         g.fillRect(x + 252, SOL - 72, 36, 40);
-        // muret
+        // le muret
         contour(x + 188, SOL - 16, 120, 16);
         g.setColor(Color.decode("#cfcdc4"));
         g.fillRect(x + 188, SOL - 16, 120, 16);
@@ -1152,7 +1163,7 @@ public class Jeu
                     dessinerSprite(POUBELLE, x, SOL - 32);
                 else if (o.type.equals("trou"))
                 {
-                    // trou
+                    // le trou
                     int tx = arrondir(x);
                     g.setColor(Color.decode("#6b4f33"));
                     g.fillRect(tx - 4, SOL, 56, P);
@@ -1161,7 +1172,7 @@ public class Jeu
                 }
                 else if (o.type.equals("blocs"))
                 {
-                    // contours d'abord sinon les lignes sont cassées
+                    // les contours d'abord sinon les lignes sont cassées
                     for (int n = 0; n < o.nbBlocs; n++)
                         dessinerContour(BLOC, x, SOL - 24 * (n + 1));
                     for (int n = 0; n < o.nbBlocs; n++)
@@ -1169,7 +1180,7 @@ public class Jeu
                 }
                 else
                 {
-                    // escalier, pareil contours d'abord
+                    // l'escalier, pareil les contours d'abord
                     for (int c = 0; c < ESCALIER.length; c++)
                     {
                         for (int n = 0; n < ESCALIER[c]; n++)
@@ -1187,10 +1198,10 @@ public class Jeu
 
     private void dessinerJoueur()
     {
-        // clignote quand il est sonné
+        // il clignote quand il est sonné
         if (sonne > 0 && (int) Math.floor(sonne * 10) % 2 == 0)
             return;
-        // jambes : A, debout, B, debout... et écartées en l'air
+        // les jambes : A, debout, B, debout... et écartées quand il saute
         String[] jambes = JAMBES_DEBOUT;
         if (!auSol)
             jambes = JAMBES_A;
@@ -1202,7 +1213,7 @@ public class Jeu
             if (image == 2)
                 jambes = JAMBES_B;
         }
-        // corps + jambes : tous les contours puis toutes les couleurs (sinon une ligne noire à la ceinture)
+        // corps + jambes : tous les contours et après toutes les couleurs (sinon y a une ligne noire à la ceinture)
         dessinerContour(CORPS, POSITION_JOUEUR - 16, joueurY - 56);
         dessinerContour(jambes, POSITION_JOUEUR - 16, joueurY - 16);
         dessinerCouleurs(CORPS, POSITION_JOUEUR - 16, joueurY - 56);
@@ -1231,9 +1242,9 @@ public class Jeu
     }
 
 
-    // ---- dessin du cours ----
+    // ---- le dessin du cours ----
 
-    // la salle de cours vue du fond : le prof au tableau, 2 rangs d'étudiants, moi au 2e rang
+    // la salle vue du fond : le prof au tableau, 2 rangs d'étudiants et moi au 2e rang
     private void dessinerSalle()
     {
         // le mur et le sol
@@ -1244,18 +1255,18 @@ public class Jeu
         g.setColor(CONTOUR);
         g.fillRect(0, 156, LARGEUR, EPAISSEUR);
 
-        // les fenêtres : dehors on voit la météo du jour
+        // les fenetres, dehors on voit la météo du jour
         dessinerFenetre(24);
         dessinerFenetre(464);
         dessinerTableau();
         dessinerProf();
 
-        // 1er rang : 8 étudiants, bien centrés
+        // 1er rang : 8 étudiants (centrés)
         for (int i = 0; i < 8; i++)
             dessinerSprite(eleve(i), 40 + i * 64, 140);
         dessinerTable(180, 16);
 
-        // 2e rang : 7 places, moi pile au milieu avec mon ordi juste devant moi
+        // 2e rang : 7 places et moi pile au milieu avec mon ordi devant
         dessinerOrdi();
         int numero = 8;
         for (int i = 0; i < 7; i++)
@@ -1271,7 +1282,7 @@ public class Jeu
         dessinerTable(232, 28);
     }
 
-    // l'étudiant numéro ... avec sa forme et ses couleurs de cheveux, de pull et de peau
+    // renvoie l'étudiant numero ... avec sa forme et ses couleurs (cheveux, pull, peau)
     private String[] eleve(int numero)
     {
         String[] sprite = ELEVE;
@@ -1286,7 +1297,7 @@ public class Jeu
         return remplacer(sprite, '3', PEAUX[numero]);
     }
 
-    // le même dessin à l'envers (la gauche devient la droite)
+    // le meme dessin mais retourné (gauche <-> droite)
     private String[] miroir(String[] sprite)
     {
         String[] nouveau = new String[sprite.length];
@@ -1295,7 +1306,7 @@ public class Jeu
         return nouveau;
     }
 
-    // une fenêtre avec le ciel du jour, et la pluie ou la neige en petit
+    // une fenetre avec le ciel du jour et la pluie ou la neige en petit
     private void dessinerFenetre(int x)
     {
         int y = 44;
@@ -1315,7 +1326,7 @@ public class Jeu
         }
         for (int i = 0; i < gouttesX.length; i = i + 2)
         {
-            // la goutte de l'écran, mise à la taille de la fenêtre
+            // on met la goutte à la taille de la fenetre
             int gx = x + (int) (gouttesX[i] / LARGEUR * 72);
             int gy = y + (int) (gouttesY[i] / HAUTEUR * 64);
             if (gx >= x && gx < x + 70 && gy >= y && gy < y + 60)
@@ -1334,22 +1345,22 @@ public class Jeu
 
     private void dessinerTableau()
     {
-        // le cadre en bois et le tableau vert (le titre est écrit par la page)
+        // le cadre en bois et le tableau vert (le titre c'est la page qui l'écrit)
         contour(128, 36, 304, 96);
         g.setColor(Color.decode("#a0673a"));
         g.fillRect(128, 36, 304, 96);
         g.setColor(Color.decode("#2f5f46"));
         g.fillRect(136, 44, 288, 80);
-        // ce que le prof a déjà écrit à la craie, ligne par ligne
+        // ce que le prof a deja écrit à la craie, ligne par ligne
         g.setColor(Color.decode("#e8eee8"));
         for (int ligne = 0; ligne < 4; ligne++)
         {
-            double fait = craie / TEMPS_LIGNE - ligne;      // 0 = pas commencée, 1 = finie
+            double fait = craie / TEMPS_LIGNE - ligne;      // 0 = pas commencée et 1 = finie
             if (fait > 1)
                 fait = 1;
             int fin = 148 + arrondir(fait * 264);
             int x = 148;
-            int numero = ligne * 3;                          // pour que les lignes soient différentes
+            int numero = ligne * 3;                          // pour que les lignes soient pas toutes pareilles
             while (x < fin)
             {
                 int largeur = MOTS[numero % MOTS.length];
@@ -1376,7 +1387,7 @@ public class Jeu
         else if (profEtat.equals("regarde"))
         {
             dessinerSprite(PROF_FACE, profX, y);
-            // il explique son cours : une bulle avec "..."
+            // il explique son cours donc une bulle avec "..."
             int x = arrondir(profX) + 44;
             contour(x, 72, 32, 16);
             g.setColor(Color.WHITE);
@@ -1387,7 +1398,7 @@ public class Jeu
         }
         else
         {
-            // chopé : il est rouge de colère avec un gros "!"
+            // chopé : il devient tout rouge avec un gros "!"
             dessinerSprite(remplacer(PROF_FACE, 'p', 'X'), profX, y);
             int x = arrondir(profX) + 16;
             contour(x, 48, 8, 20);
@@ -1408,20 +1419,20 @@ public class Jeu
         g.fillRect(0, y, LARGEUR, P);
     }
 
-    // mon ordi sur la table juste devant moi, centré (le milieu de l'image est à 280)
-    // on est derrière moi : quand il est ouvert on voit l'écran qui dépasse au-dessus de ma tête
+    // mon ordi sur la table devant moi, centré (le milieu de l'image c'est 280)
+    // on me voit de dos donc quand il est ouvert on voit l'écran qui dépasse au dessus de ma tete
     private void dessinerOrdi()
     {
         int x = 252;
         if (!ordiOuvert)
-            return;         // fermé : il est à plat sur la table, caché derrière moi
-        // ouvert : l'écran (la barre de chargement est dans le bandeau en haut)
+            return;         // fermé il est à plat sur la table donc on le voit pas
+        // ouvert : l'écran (la barre elle est dans le bandeau en haut)
         contour(x, 176, 56, 36);
         g.setColor(Color.decode("#4a4f5a"));
         g.fillRect(x, 176, 56, 36);
         g.setColor(Color.decode("#dff1ff"));
         g.fillRect(x + 4, 180, 48, 28);
-        // du texte qui défile vers le haut pendant qu'on utilise l'ordi (il monte quand la barre avance)
+        // du texte qui défile vers le haut quand on utilise l'ordi (il monte en meme temps que la barre)
         int monte = (int) (chargement * 48);
         g.setColor(Color.decode("#5a6478"));
         for (int i = 0; i < 8; i++)
@@ -1429,7 +1440,7 @@ public class Jeu
             int y = 182 + i * 4 - monte % 4;
             if (y >= 181 && y <= 204)
             {
-                int numero = (i + monte / 4) * 3;       // la ligne du texte, pour que les mots changent
+                int numero = (i + monte / 4) * 3;       // le numero de la ligne pour que les mots changent
                 int mx = x + 6;
                 while (mx < x + 48)
                 {
@@ -1445,9 +1456,9 @@ public class Jeu
     }
 
 
-    // ---- le texte, écrit par la page par-dessus l'image ----
+    // ---- le texte (c'est la page qui l'écrit par dessus l'image) ----
 
-    // en haut : jour, heure, météo et la barre (pas avant la 1ère partie)
+    // en haut : jour, heure, météo et la barre (pas avant la 1ere partie)
     public boolean isAfficherInfos()
     {
         return !etat.equals("attente");
@@ -1458,7 +1469,7 @@ public class Jeu
         return jour;
     }
 
-    // 1 seconde = 1 minute, le cours est à 8h15
+    // 1 seconde = 1 minute et le cours est à 8h15
     public String getHeure()
     {
         int minutes = 8 * 60 + 15 - (int) Math.ceil(tempsRestant);
@@ -1469,7 +1480,7 @@ public class Jeu
         return "0" + h + ":" + m;
     }
 
-    // rouge à la fin
+    // en rouge à la fin
     public boolean isHeureRouge()
     {
         return tempsRestant < 5;
@@ -1484,7 +1495,7 @@ public class Jeu
         return (int) (180 * avance);
     }
 
-    // au milieu : le message (pas pendant la course ni pendant le cours, sauf en pause)
+    // le message au milieu (pas pendant la course ni le cours, sauf si pause)
     public boolean isAfficherMessage()
     {
         if (enPause)
@@ -1492,7 +1503,7 @@ public class Jeu
         return !etat.equals("course") && !etat.equals("cours");
     }
 
-    // dans la salle le message est en bas, pour qu'on voie le prof
+    // dans la salle le message est en bas pour qu'on voit le prof
     public int getHautMessage()
     {
         if (enClasse)
@@ -1512,6 +1523,8 @@ public class Jeu
             return "En retard : +1 avertissement !";
         if (etat.equals("arrivee"))
             return "Bien joué, vous êtes arrivé à l'heure !";
+        if (etat.equals("chope"))
+            return "Chopé par le prof : +1 avertissement !";
         if (etat.equals("reussi"))
             return "Bien joué !";
         return texteFin;
@@ -1527,6 +1540,8 @@ public class Jeu
             return "Appuie sur Espace pour partir du M1";
         if (etat.equals("arrivee"))
             return "Au cours : Espace pour ouvrir / fermer l'ordi quand le prof écrit";
+        if (etat.equals("chope"))
+            return "Le cours continue : ferme ton ordi quand il se retourne !";
         if (etat.equals("reussi"))
             return "Vous avez réussi à utiliser l'ordinateur !";
         return "Clique sur « Nouvelle partie » pour rejouer";
@@ -1566,7 +1581,7 @@ public class Jeu
         return "Ordi fermé";
     }
 
-    // la barre de chargement (160 px quand elle est pleine)
+    // la barre de chargement (160 px quand c'est plein)
     public int getLargeurChargement()
     {
         return (int) (160 * chargement);
@@ -1577,7 +1592,7 @@ public class Jeu
         return (int) (100 * chargement);
     }
 
-    // où écrire "M1" sur la plaque et "Internef" sur le panneau
+    // ou écrire "M1" sur la plaque et "Internef" sur le panneau
     public int getPositionPlaqueM1()
     {
         return arrondir(ecranX(-140)) + 96;

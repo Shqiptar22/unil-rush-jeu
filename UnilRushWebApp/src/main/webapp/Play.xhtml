@@ -19,11 +19,11 @@
 
         <p:panel style="width: 600px;">
             <h:form id="jeuForm">
-                <!-- espace : partir puis sauter -->
+                <!-- espace pour partir et sauter (et pour l'ordi au cours) -->
                 <p:hotkey bind="space" action="#{playBean.espace}" process="@this" global="false"/>
-                <!-- P : pause / reprendre -->
+                <!-- P pour mettre pause -->
                 <p:hotkey bind="p" action="#{playBean.pause}" process="@this" global="false" update="ecran boutonPause"/>
-                <!-- toutes les 16 ms le jeu avance (environ 60 images par seconde) -->
+                <!-- le jeu avance toutes les 16 ms (genre 60 images par seconde) -->
                 <p:poll interval="16" intervalType="millisecond" listener="#{playBean.tick}"
                         process="@this" global="false"/>
 
@@ -35,10 +35,10 @@
                 <br/>
                 <p:outputLabel value="Espace pour sauter, P pour faire pause. Pars du M1 et arrive à Internef avant le cours de 08:15, sinon c'est un avertissement !"
                                style="display: block; margin: 8px 0 4px 0;"/>
-                <p:outputLabel value="En cours : Espace pour ouvrir / fermer ton ordi. Remplis la barre de chargement sans te faire choper par le prof !"
+                <p:outputLabel value="En cours : Espace pour ouvrir / fermer ton ordi. Remplis la barre de chargement sans te faire choper par le prof, sinon c'est aussi un avertissement (3 = renvoyé) !"
                                style="display: block; margin: 0 0 8px 0;"/>
 
-                <!-- le jeu : l'image est dessinée en Java (Jeu.java), le texte est écrit par-dessus -->
+                <!-- le jeu : l'image est faite en java (Jeu.java) et le texte on l'écrit par dessus -->
                 <h:panelGroup id="ecran" layout="block"
                               style="position: relative; width: 560px; height: 260px; margin: 0 auto; overflow: hidden; border: 1px solid #555; border-radius: 4px; text-align: left; color: white; font-family: 'Segoe UI', sans-serif;">
                     <img src="#{playBean.jeu.image}" width="560" height="260" alt="UNIL Rush" style="display: block;"/>
@@ -46,7 +46,7 @@
                         <span style="position: absolute; left: #{playBean.jeu.positionPlaqueM1}px; top: 196px; width: 28px; line-height: 16px; text-align: center; font-size: 12px; font-weight: bold;">M1</span>
                         <span style="position: absolute; left: #{playBean.jeu.positionPanneau}px; top: 144px; width: 88px; line-height: 24px; text-align: center; font-size: 16px; font-weight: bold;">Internef</span>
                     </h:panelGroup>
-                    <!-- dans la salle : le titre du cours au tableau, écrit à la craie -->
+                    <!-- dans la salle : le titre du cours au tableau (genre à la craie) -->
                     <h:panelGroup rendered="#{playBean.jeu.enClasse}">
                         <span style="position: absolute; left: 136px; top: 45px; width: 288px; line-height: 18px; text-align: center; font-size: 15px; color: #e8eee8; font-family: 'Segoe Print', 'Comic Sans MS', cursive;">Software Architectures</span>
                     </h:panelGroup>
@@ -63,7 +63,7 @@
                         <span style="position: absolute; left: 478px;">Internef</span>
                     </h:panelGroup>
 
-                    <!-- en haut pendant le cours : ce que fait le prof et la barre de chargement -->
+                    <!-- en haut pendant le cours : ce que fait le prof + la barre de chargement -->
                     <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherInfos and playBean.jeu.enClasse}"
                                   style="position: absolute; left: 0; top: 0; width: 560px; height: 30px; line-height: 30px; background: rgba(0, 0, 0, 0.45); font-size: 14px; font-weight: bold;">
                         <span style="position: absolute; left: 10px;">Jour #{playBean.jeu.jour}</span>

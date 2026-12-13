@@ -91,13 +91,13 @@ public class Run {
         score = score + 100;
     }
 
-    // chaque jour : moins de temps, plus d'obstacles et plus vite
+    // chaque jour y a moins de temps, plus d'obstacles et sa va plus vite
     public int getTimeLimit()
     {
         int time = 16 - day;
         if (time < 13)
             time = 13;
-        // après le jour 7 : 1 seconde de moins par jour jusqu'à 10 s (en dessous on ne pourrait plus arriver à l'heure)
+        // apres le jour 7 : 1 sec de moins par jour jusqu'a 10 (en dessous c'est impossible d'arriver à l'heure)
         if (day > 7)
             time = 13 - (day - 7);
         if (time < 10)
@@ -108,7 +108,7 @@ public class Run {
     public int getObstacleCount()
     {
         int obstacles = 3 + day;
-        // après le jour 5 : un obstacle de plus tous les 2 jours, jusqu'à 10 (plus, les sauts ne passent plus)
+        // apres le jour 5 : 1 obstacle de plus tous les 2 jours jusqu'a 10 (si on en met plus les sauts passent plus)
         if (day > 5)
             obstacles = 8 + (day - 4) / 2;
         if (obstacles > 10)
@@ -116,11 +116,11 @@ public class Run {
         return obstacles;
     }
 
-    // vitesse en px par seconde
+    // la vitesse en px par seconde
     public int getSpeed()
     {
         int speed = 240 + 20 * (day - 1);
-        // après le jour 5 ça monte moins vite (+10 par jour), jusqu'à 350
+        // apres le jour 5 sa monte moins vite (+10 par jour) jusqu'a 350
         if (day > 5)
             speed = 320 + 10 * (day - 5);
         if (speed > 350)

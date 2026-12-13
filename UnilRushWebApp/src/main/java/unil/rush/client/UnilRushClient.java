@@ -103,7 +103,7 @@ public class UnilRushClient {
             return (null);
     }
 
-    // météo de Lausanne (pour le décor)
+    // la météo de Lausanne (juste pour le décor)
     public Weather getWeather()
     {
         Response response = weatherTarget
